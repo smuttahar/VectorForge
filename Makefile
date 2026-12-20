@@ -1,6 +1,9 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude
-SRC = $(wildcard src/*.cpp)
+LIB_SRC = src/metrics.cpp
 
-vectorforge.exe: $(SRC)
-	$(CXX) $(CXXFLAGS) $(SRC) -o $@
+vectorforge.exe: src/main.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) src/main.cpp $(LIB_SRC) -o $@
+
+test_metrics.exe: tests/test_metrics.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) tests/test_metrics.cpp $(LIB_SRC) -o $@
