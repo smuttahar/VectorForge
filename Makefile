@@ -1,9 +1,12 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude
-LIB_SRC = src/metrics.cpp
+LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp
 
 vectorforge.exe: src/main.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) src/main.cpp $(LIB_SRC) -o $@
 
 test_metrics.exe: tests/test_metrics.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_metrics.cpp $(LIB_SRC) -o $@
+
+test_store_topk.exe: tests/test_store_topk.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) tests/test_store_topk.cpp $(LIB_SRC) -o $@
