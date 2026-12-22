@@ -25,8 +25,14 @@ Dataset generate_gaussian(std::size_t n, std::size_t dim, std::uint32_t seed) {
 
 Dataset generate_clustered(std::size_t n, std::size_t dim, std::size_t clusters,
                            float center_stddev, float noise_stddev, std::uint32_t seed) {
-    if(dim == 0 || clusters == 0 || center_stddev <= 0.0f || noise_stddev <= 0.0f) {
+    if(dim == 0) {
         throw std::invalid_argument("dimension must be > 0");
+    }
+    if(clusters == 0) {
+        throw std::invalid_argument("clusters must be > 0");
+    }
+    if(center_stddev <= 0.0f || noise_stddev <= 0.0f) {
+        throw std::invalid_argument("stddevs must be > 0");
     }
     std::mt19937 rng(seed);
     std::normal_distribution<float> center_dist(0.0f, center_stddev);

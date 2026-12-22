@@ -74,6 +74,9 @@ void save_text(const std::string& path, const std::vector<std::uint64_t>& ids,
         }
         out << '\n';
     }
+    if (!out) {
+        throw std::runtime_error("error writing to file: " + path);
+    }
 }
 
 }  // namespace vf
