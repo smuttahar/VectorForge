@@ -1,6 +1,113 @@
-#include<iostream>
+#include <algorithm>
+#include <cctype>
+#include <exception>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
 
-int main() {
-    std::cout << "VectorForge Ready\n";
-    return 0;
+#include "vectorforge/brute_force.hpp"
+#include "vectorforge/text_io.hpp"
+
+static void usage() {
+    std::cout <<
+        "VectorForge\n"
+        "Usage:\n"
+        "  vectorforge info   <file>\n"
+        "  vectorforge search <file> <metric> <k> <query>\n"
+        "\n"
+        "  metric: cosine | euclidean | dot\n"
+        "  query : comma-separated numbers, e.g. \"0.5,1,2\"  (use quotes in PowerShell)\n"
+        "          or id=<N> to use a stored vector as the query\n"
+        "  <file>: lines of '<id> <v1> ... <vD>'; '#' starts a comment\n";
+}
+
+static bool parse_metric(std::string s, vf::Metric& m) {
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (s == "cosine") { m = vf::Metric::Cosine; return true; }
+    if (s == "euclidean") { m = vf::Metric::Euclidean; return true; }
+    if (s == "dot") { m = vf::Metric::DotProduct; return true; }
+    return false;
+}
+
+static bool parse_floats(const std::string& s, std::vector<float>& out) {
+    std::stringstream ss(s);
+    std::string tok;
+    try {
+        while (std::getline(ss, tok, ',')) {
+            std::size_t used = 0;
+            out.push_back(std::stof(tok, &used));
+            if (used != tok.size()) return false;
+        }
+    } catch (const std::exception&) {
+        return false;
+    }
+    return !out.empty();
+}
+
+int main(int argc, char** argv) {
+    try {
+        std::string cmd = argc > 1 ? argv[1] : "";
+
+        if (cmd == "info" && argc == 3) {
+            vf::VectorStore store = vf::load_text(argv[2]);
+            std::cout << "vectors: " << store.size() << "\n"
+                      << "dimension: " << store.dimension() << "\n";
+            return 0;
+        }
+
+        if (cmd == "search" && argc == 6) {
+            vf::VectorStore store = vf::load_text(argv[2]);
+
+            vf::Metric metric;
+            if (!parse_metric(argv[3], metric)) {
+                std::cerr << "error: unknown metric '" << argv[3] << "'\n";
+                return 1;
+            }
+
+            long long k_in = -1;
+            try { k_in = std::stoll(argv[4]); } catch (const std::exception&) {}
+            if (k_in <= 0) {
+                std::cerr << "error: k must be a positive integer\n";
+                return 1;
+            }
+            std::size_t k = static_cast<std::size_t>(k_in);
+
+            std::vector<float> query;
+            std::string q = argv[5];
+            if (q.rfind("id=", 0) == 0) {
+                std::uint64_t id = 0;
+                try { id = std::stoull(q.substr(3)); }
+                catch (const std::exception&) {
+                    std::cerr << "error: bad id in query\n";
+                    return 1;
+                }
+                const float* p = store.find(id);
+                if (!p) {
+                    std::cerr << "error: id " << id << " not found\n";
+                    return 1;
+                }
+                query.assign(p, p + store.dimension());
+            } else if (!parse_floats(q, query)) {
+                std::cerr << "error: could not parse query '" << q << "'\n";
+                return 1;
+            }
+
+            auto results = vf::brute_force_search(store, query, k, metric);
+            std::cout << std::fixed << std::setprecision(4);
+            for (std::size_t i = 0; i < results.size(); ++i) {
+                std::cout << (i + 1) << ". id=" << results[i].id
+                          << "  distance=" << results[i].distance << "\n";
+            }
+            return 0;
+        }
+
+        usage();
+        return cmd.empty() ? 0 : 1;
+    } catch (const std::exception& e) {
+        std::cerr << "error: " << e.what() << "\n";
+        return 1;
+    }
 }

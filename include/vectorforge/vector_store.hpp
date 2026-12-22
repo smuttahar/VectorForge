@@ -16,7 +16,14 @@ public:
     // Adds a vector under a unique id.
     // Returns false if the id already exists.
     // Throws std::invalid_argument if vec.size() != dimension().
+    
     bool add(std::uint64_t id, const std::vector<float>& vec);
+    
+    // Adds many vectors at once. ids[i] belongs to flat[i*dim .. i*dim+dim-1].
+    // All-or-nothing: if anything is invalid, nothing is added.
+    // Throws std::invalid_argument if flat.size() != ids.size() * dimension(),
+    // if an id already exists in the store, or if an id repeats within the batch.
+    void add_bulk(const std::vector<std::uint64_t>& ids, const std::vector<float>& flat);
 
     bool contains(std::uint64_t id) const;
 
