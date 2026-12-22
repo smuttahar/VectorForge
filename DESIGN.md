@@ -1,0 +1,26 @@
+# Design notes (running list, rewrite on 17 Jan)
+
+## Storage
+- Vectors are stored in one flat contiguous float array (cache-friendly scans); external ids map to internal indexes via a hash map.
+- Pointers returned by `get()` are invalidated when `add()` makes the array grow, so searches never modify the store while they run.
+- Bulk insertion validates everything first (sizes, duplicates in the store and inside the batch), then reserves capacity once and appends. A failed load leaves the store unchanged.
+
+## Metrics and search
+- Every metric is converted to "smaller is closer": squared Euclidean, 1 - cosine, negated dot product. Search code never branches on the metric.
+- Brute force uses a size-K max-heap: O(N*D + N log K) per query. It is the ground truth for recall and the baseline for speedup.
+- Zero vectors give cosine similarity 0 instead of dividing by zero.
+
+## I/O and CLI
+- Text format: one vector per line, `<id> <v1> ... <vD>`; the dimension is inferred from the first line.
+- `save_text` writes floats with max_digits10 so a save/load round trip is exact.
+- Library code throws exceptions; only main() prints errors and chooses the exit code.
+
+## Test data
+- Two generators: Gaussian (no structure) and clustered (random centres plus noise). Clustered data resembles real embeddings and is where IVF should do well; Gaussian data in high dimensions is the hard case, since nearest and farthest neighbours end up at similar distances.
+- Fixed seeds make datasets reproducible. std::normal_distribution is not specified to give identical values across standard libraries, so reproducibility is guaranteed only on the same toolchain.
+- Benchmark queries must be freshly generated, not copies of stored vectors.
+
+## Known limitations (so far)
+- Dot product ranks by inner product, so a vector is not necessarily its own nearest neighbour.
+- Ties in distance have no guaranteed order.
+- The text format is simple but slow for large files; a binary format comes with index persistence.

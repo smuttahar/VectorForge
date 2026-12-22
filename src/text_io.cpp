@@ -3,12 +3,13 @@
 #include <sstream>
 #include <stdexcept>
 #include <vector>
+#include <limits>
+#include <iomanip>
 
 namespace vf {
 
 VectorStore load_text(const std::string& path) {
     std::ifstream file(path);
-    // if the file did not open -> throw std::runtime_error("cannot open file: " + path)
     if (!file.is_open()) {
         throw std::runtime_error("cannot open file: " + path);
     }
@@ -55,6 +56,24 @@ VectorStore load_text(const std::string& path) {
     VectorStore store(dim);
     store.add_bulk(ids, flat);
     return store;
+}
+void save_text(const std::string& path, const std::vector<std::uint64_t>& ids,
+               const std::vector<float>& flat, std::size_t dim) {
+    if (flat.size() != ids.size() * dim) {
+        throw std::invalid_argument("flat vector size does not match ids count and dimension");
+    }
+    std::ofstream out(path);
+    if (!out.is_open()) {
+        throw std::runtime_error("cannot open file: " + path);
+    }
+    out << std::setprecision(std::numeric_limits<float>::max_digits10);
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        out << ids[i];
+        for (std::size_t j = 0; j < dim; ++j) {
+            out << ' ' << flat[i * dim + j];
+        }
+        out << '\n';
+    }
 }
 
 }  // namespace vf

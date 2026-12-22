@@ -1,6 +1,6 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude
-LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp src/brute_force.cpp src/text_io.cpp
+LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp src/brute_force.cpp src/text_io.cpp src/datagen.cpp
 
 vectorforge.exe: src/main.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) src/main.cpp $(LIB_SRC) -o $@
@@ -16,3 +16,6 @@ test_brute_force.exe: tests/test_brute_force.cpp $(LIB_SRC)
 
 test_bulk_io.exe: tests/test_bulk_io.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_bulk_io.cpp $(LIB_SRC) -o $@
+
+test_datagen.exe: tests/test_datagen.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) tests/test_datagen.cpp $(LIB_SRC) -o $@

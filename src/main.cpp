@@ -6,7 +6,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
-
+#include "vectorforge/datagen.hpp"
+#include <cstdint>
 #include "vectorforge/brute_force.hpp"
 #include "vectorforge/text_io.hpp"
 
@@ -20,7 +21,9 @@ static void usage() {
         "  metric: cosine | euclidean | dot\n"
         "  query : comma-separated numbers, e.g. \"0.5,1,2\"  (use quotes in PowerShell)\n"
         "          or id=<N> to use a stored vector as the query\n"
-        "  <file>: lines of '<id> <v1> ... <vD>'; '#' starts a comment\n";
+        "  <file>: lines of '<id> <v1> ... <vD>'; '#' starts a comment\n"
+        "  vectorforge generate gaussian  <n> <dim> <seed> <out>\n"
+        "  vectorforge generate clustered <n> <dim> <clusters> <center_sd> <noise_sd> <seed> <out>\n";
 }
 
 static bool parse_metric(std::string s, vf::Metric& m) {
@@ -102,6 +105,32 @@ int main(int argc, char** argv) {
                           << "  distance=" << results[i].distance << "\n";
             }
             return 0;
+        }
+
+        if (cmd == "generate" && argc >= 3) {
+            std::string kind = argv[2];
+            if (kind == "gaussian" && argc == 7) {
+                std::size_t n = std::stoull(argv[3]);
+                std::size_t dim = std::stoull(argv[4]);
+                std::uint32_t seed = static_cast<std::uint32_t>(std::stoul(argv[5]));
+                vf::Dataset ds = vf::generate_gaussian(n, dim, seed);
+                vf::save_text(argv[6], ds.ids, ds.flat, ds.dim);
+                std::cout << "wrote " << n << " vectors (dim " << dim << ") to " << argv[6] << "\n";
+                return 0;
+            }
+            if (kind == "clustered" && argc == 10) {
+                std::size_t n = std::stoull(argv[3]);
+                std::size_t dim = std::stoull(argv[4]);
+                std::size_t clusters = std::stoull(argv[5]);
+                float center_sd = std::stof(argv[6]);
+                float noise_sd = std::stof(argv[7]);
+                std::uint32_t seed = static_cast<std::uint32_t>(std::stoul(argv[8]));
+                vf::Dataset ds = vf::generate_clustered(n, dim, clusters, center_sd, noise_sd, seed);
+                vf::save_text(argv[9], ds.ids, ds.flat, ds.dim);
+                std::cout << "wrote " << n << " vectors (dim " << dim << ", " << clusters
+                          << " clusters) to " << argv[9] << "\n";
+                return 0;
+            }
         }
 
         usage();
