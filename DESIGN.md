@@ -24,3 +24,10 @@
 - Dot product ranks by inner product, so a vector is not necessarily its own nearest neighbour.
 - Ties in distance have no guaranteed order.
 - The text format is simple but slow for large files; a binary format comes with index persistence.
+
+## k-means (IVF training)
+- Lloyd's algorithm with k-means++ initialization (random-point init available for comparison).
+- Loop order is update then assign, so the final assignments always match the final centroids, even when the iteration cap is reached.
+- Empty clusters keep their previous centroid (simple, never produces NaN); re-seeding is a possible improvement.
+- Sums are accumulated in double precision; ties go to the lowest centroid index, so results are deterministic for a given seed.
+- Cost per iteration is O(N*K*D). IVF will train on a sample of the data with a capped iteration count, then assign all vectors once.
