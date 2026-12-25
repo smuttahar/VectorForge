@@ -32,6 +32,13 @@ public:
     const std::vector<std::size_t>& list(std::size_t c) const { return lists_.at(c); }
     const std::vector<float>& centroids() const { return centroids_; }
 
+    // Rebuilds from saved parts. Throws std::invalid_argument unless centroids has
+    // lists.size()*dim floats and every store index is in exactly one list.
+    IVFIndex(const VectorStore& store, Metric metric, std::vector<float> centroids,
+             std::vector<std::vector<std::size_t>> lists);
+    Metric metric() const { return metric_; }
+    const VectorStore& store() const { return store_; }
+
 private:
     const VectorStore& store_;
     Metric metric_;

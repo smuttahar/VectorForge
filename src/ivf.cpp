@@ -63,6 +63,42 @@ IVFIndex::IVFIndex(const VectorStore& store, Metric metric, const IVFParams& par
     }
 }
 
+IVFIndex::IVFIndex(const VectorStore& store, Metric metric, std::vector<float> centroids,
+                   std::vector<std::vector<std::size_t>> lists)
+    : store_(store),
+      metric_(metric),
+      centroids_(std::move(centroids)),
+      lists_(std::move(lists)) {
+    const std::size_t n = store_.size();
+    const std::size_t dim = store_.dimension();
+    const std::size_t k_lists = lists_.size();
+
+    if (k_lists == 0 || k_lists > n) {
+        throw std::invalid_argument("IVFIndex: invalid lists size");
+    }
+
+    if (centroids_.size() != k_lists * dim) {
+        throw std::invalid_argument("IVFIndex: centroids size does not match lists.size() * dim");
+    }
+
+    std::vector<std::size_t> seen(n, 0);
+    std::size_t total = 0;
+    for (const auto& bucket : lists_) {
+        for (std::size_t idx : bucket) {
+            if (idx >= n) {
+                throw std::invalid_argument("IVFIndex: list index out of range");
+            }
+            if (++seen[idx] != 1) {
+                throw std::invalid_argument("IVFIndex: duplicate index across lists");
+            }
+            ++total;
+        }
+    }
+    if (total != n) {
+        throw std::invalid_argument("IVFIndex: lists do not partition store");
+    }
+}
+
 std::vector<Neighbor> IVFIndex::search(const float* query, std::size_t k,
                                        std::size_t nprobe) const {
     if (nprobe == 0) {
