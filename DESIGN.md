@@ -31,3 +31,10 @@
 - Empty clusters keep their previous centroid (simple, never produces NaN); re-seeding is a possible improvement.
 - Sums are accumulated in double precision; ties go to the lowest centroid index, so results are deterministic for a given seed.
 - Cost per iteration is O(N*K*D). IVF will train on a sample of the data with a capped iteration count, then assign all vectors once.
+## IVF index
+- k-means trains on a random sample; every vector is then assigned to one inverted list.
+- For cosine, training vectors, assigned vectors and centroids are normalized.
+- Dot product clusters by Euclidean distance but ranks centroids by dot product, so its recall may be lower (to be measured).
+- The index refers to the store and does not see vectors added after it is built.
+- IVF was chosen as the first ANN algorithm because it is simpler to implement and explain than HNSW, and it reuses k-means.
+- nlist is configurable because the best value depends on the recall target (see bench/results.md).

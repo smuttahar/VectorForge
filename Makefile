@@ -1,7 +1,7 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude
-LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp src/brute_force.cpp src/text_io.cpp src/datagen.cpp src/kmeans.cpp src/ivf.cpp
-
+LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp src/brute_force.cpp src/text_io.cpp src/datagen.cpp src/kmeans.cpp src/ivf.cpp src/eval.cpp
+ 
 vectorforge.exe: src/main.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) src/main.cpp $(LIB_SRC) -o $@
 
@@ -25,3 +25,9 @@ test_kmeans.exe: tests/test_kmeans.cpp $(LIB_SRC)
 
 test_ivf.exe: tests/test_ivf.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_ivf.cpp $(LIB_SRC) -o $@
+
+test_eval.exe: tests/test_eval.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) tests/test_eval.cpp $(LIB_SRC) -o $@
+
+eval_ivf.exe: bench/eval_ivf.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) bench/eval_ivf.cpp $(LIB_SRC) -o $@

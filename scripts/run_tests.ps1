@@ -1,4 +1,4 @@
-$tests = "test_metrics", "test_store_topk", "test_brute_force", "test_bulk_io", "test_datagen", "test_kmeans", "test_ivf"
+$tests = "test_metrics", "test_store_topk", "test_brute_force", "test_bulk_io", "test_datagen", "test_kmeans", "test_ivf", "test_eval"
 $failed = 0
 foreach ($t in $tests) {
     $out = mingw32-make "$t.exe" 2>&1
