@@ -121,6 +121,19 @@ One vector per line: an ID followed by its components, separated by whitespace.
 - Blank lines and lines starting with `#` are ignored.
 - Errors include the line number.
 
+## Semantic search demo
+
+Search sentences by meaning. A pretrained model (all-MiniLM-L6-v2) creates the embeddings, and VectorForge does the indexing and retrieval.
+
+```powershell
+python -m pip install -r requirements.txt
+mingw32-make vectorforge.exe
+python scripts\demo.py build
+python scripts\demo.py search "why does my loaf get bigger"
+```
+
+The first run downloads the model. Run `build` again after editing `data\corpus.txt`.
+
 ## Tests
 
 ```powershell
