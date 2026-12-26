@@ -10,6 +10,8 @@
 #include <cstdint>
 #include "vectorforge/brute_force.hpp"
 #include "vectorforge/text_io.hpp"
+#include "vectorforge/index_io.hpp"
+#include <stdexcept>
 
 static void usage() {
     std::cout <<
@@ -17,13 +19,15 @@ static void usage() {
         "Usage:\n"
         "  vectorforge info   <file>\n"
         "  vectorforge search <file> <metric> <k> <query>\n"
+        "  vectorforge build  <data> <metric> <nlist> <out.idx>\n"
+        "  vectorforge query  <index.idx> <k> <nprobe> <query>\n"
+        "  vectorforge generate gaussian  <n> <dim> <seed> <out>\n"
+        "  vectorforge generate clustered <n> <dim> <clusters> <center_sd> <noise_sd> <seed> <out>\n"
         "\n"
         "  metric: cosine | euclidean | dot\n"
         "  query : comma-separated numbers, e.g. \"0.5,1,2\"  (use quotes in PowerShell)\n"
         "          or id=<N> to use a stored vector as the query\n"
-        "  <file>: lines of '<id> <v1> ... <vD>'; '#' starts a comment\n"
-        "  vectorforge generate gaussian  <n> <dim> <seed> <out>\n"
-        "  vectorforge generate clustered <n> <dim> <clusters> <center_sd> <noise_sd> <seed> <out>\n";
+        "  <file>: lines of '<id> <v1> ... <vD>'; '#' starts a comment\n";
 }
 
 static bool parse_metric(std::string s, vf::Metric& m) {
@@ -49,6 +53,25 @@ static bool parse_floats(const std::string& s, std::vector<float>& out) {
     }
     return !out.empty();
 }
+static std::size_t parse_positive(const std::string& s, const char* name) {
+    long long v = -1;
+    std::size_t used = 0;
+    try { v = std::stoll(s, &used); } catch (const std::exception&) {}
+    if (v <= 0 || used != s.size())
+        throw std::invalid_argument(std::string(name) + " must be a positive integer");
+    return static_cast<std::size_t>(v);
+}
+
+static std::vector<float> read_query(const std::string& q, const vf::VectorStore& store) {
+    if (q.rfind("id=", 0) == 0) {
+        const float* p = store.find(std::stoull(q.substr(3)));
+        if (!p) throw std::invalid_argument("query id not found");
+        return std::vector<float>(p, p + store.dimension());
+    }
+    std::vector<float> out;
+    if (!parse_floats(q, out)) throw std::invalid_argument("could not parse query '" + q + "'");
+    return out;
+}
 
 int main(int argc, char** argv) {
     try {
@@ -70,35 +93,10 @@ int main(int argc, char** argv) {
                 return 1;
             }
 
-            long long k_in = -1;
-            try { k_in = std::stoll(argv[4]); } catch (const std::exception&) {}
-            if (k_in <= 0) {
-                std::cerr << "error: k must be a positive integer\n";
-                return 1;
-            }
-            std::size_t k = static_cast<std::size_t>(k_in);
+            const std::size_t k = parse_positive(argv[4], "k");
+            const auto query = read_query(argv[5], store);
+            const auto results = vf::brute_force_search(store, query, k, metric);
 
-            std::vector<float> query;
-            std::string q = argv[5];
-            if (q.rfind("id=", 0) == 0) {
-                std::uint64_t id = 0;
-                try { id = std::stoull(q.substr(3)); }
-                catch (const std::exception&) {
-                    std::cerr << "error: bad id in query\n";
-                    return 1;
-                }
-                const float* p = store.find(id);
-                if (!p) {
-                    std::cerr << "error: id " << id << " not found\n";
-                    return 1;
-                }
-                query.assign(p, p + store.dimension());
-            } else if (!parse_floats(q, query)) {
-                std::cerr << "error: could not parse query '" << q << "'\n";
-                return 1;
-            }
-
-            auto results = vf::brute_force_search(store, query, k, metric);
             std::cout << std::fixed << std::setprecision(4);
             for (std::size_t i = 0; i < results.size(); ++i) {
                 std::cout << (i + 1) << ". id=" << results[i].id
@@ -131,6 +129,31 @@ int main(int argc, char** argv) {
                           << " clusters) to " << argv[9] << "\n";
                 return 0;
             }
+        }
+        if (cmd == "build" && argc == 6) {
+            vf::VectorStore store = vf::load_text(argv[2]);
+            vf::Metric metric;
+            if (!parse_metric(argv[3], metric)) throw std::invalid_argument("unknown metric");
+            vf::IVFParams p;
+            p.nlist = parse_positive(argv[4], "nlist");
+            vf::IVFIndex index(store, metric, p);
+            vf::save_index(argv[5], index);
+            std::cout << "indexed " << store.size() << " vectors into " << p.nlist
+                      << " lists -> " << argv[5] << "\n";
+            return 0;
+        }
+
+        if (cmd == "query" && argc == 6) {
+            vf::LoadedIndex loaded = vf::load_index(argv[2]);
+            const std::size_t k = parse_positive(argv[3], "k");
+            const std::size_t nprobe = parse_positive(argv[4], "nprobe");
+            const auto query = read_query(argv[5], *loaded.store);
+            const auto results = loaded.index->search(query, k, nprobe);
+            std::cout << std::fixed << std::setprecision(4);
+            for (std::size_t i = 0; i < results.size(); ++i)
+                std::cout << (i + 1) << ". id=" << results[i].id
+                          << "  distance=" << results[i].distance << "\n";
+            return 0;
         }
 
         usage();
