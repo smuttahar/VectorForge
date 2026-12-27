@@ -48,3 +48,58 @@ nprobe  recall@10  ms/query  speedup
 - nlist 316: nprobe 4 gives recall 0.994 at 30x; build 14.0 s.
 - For 99%+ recall, nlist 316 was faster (30x against 16x for nlist 100 at nprobe 2).
 - The data has 100 generated clusters, which likely favors nlist 100. Real data still needs testing.
+
+## Optimisation
+
+.\eval_ivf.exe clustered 100000 128 316
+- Step 0
+build 14.05 s | brute force 12.881 ms/query
+nprobe  recall@10  ms/query  speedup
+     1      0.601     0.178    72.4x
+     2      0.856     0.265    48.6x
+     4      0.994     0.427    30.2x
+     8      1.000     0.800    16.1x
+    16      1.000     1.648     7.8x
+    32      1.000     3.182     4.0x
+
+- Step 1(Unrolled kernels)
+build 3.32 s | brute force 4.851 ms/query
+nprobe  recall@10  ms/query  speedup
+     1      0.601     0.096    50.7x
+     2      0.856     0.148    32.7x
+     4      0.994     0.242    20.0x
+     8      1.000     0.474    10.2x
+    16      1.000     0.957     5.1x
+    32      1.000     1.897     2.6x
+
+- Step 2(+ march=native)
+build 2.49 s | brute force 4.361 ms/query
+nprobe  recall@10  ms/query  speedup
+     1      0.601     0.072    60.6x
+     2      0.856     0.109    39.9x
+     4      0.994     0.177    24.7x
+     8      1.000     0.341    12.8x
+    16      1.000     0.678     6.4x
+    32      1.000     1.347     3.2x
+
+- Step 3(Packed IVF Lists)
+build 2.52 s | brute force 4.586 ms/query
+nprobe  recall@10  ms/query  speedup
+     1      0.601     0.074    61.8x
+     2      0.856     0.115    40.0x
+     4      0.994     0.184    25.0x
+     8      1.000     0.354    12.9x
+    16      1.000     0.741     6.2x
+    32      1.000     1.369     3.3x
+
+
+## Optimisation summary (100,000 x 128, clustered, k = 10, nlist = 316)
+| Stage | Brute force ms | IVF nprobe=4 ms | Build s |
+|---|---|---|---|
+| Baseline | 12.88 | 0.427 | 14.05 |
+| Unrolled kernels | 4.85 | 0.242 | 3.32 |
+| + march=native | 4.36 | 0.177 | 2.49 |
+
+Packed IVF lists (tried and removed): no clear gain at nlist 316 or 100.
+With nlist 100, nprobe 1 to 32: 4.43 ms packed vs 4.63 ms unpacked at nprobe 32.
+Open question: at nlist 100, nprobe 32 costs about as much as brute force. Cause not yet known.

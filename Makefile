@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude
+CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude -march=native
 LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp src/brute_force.cpp src/text_io.cpp src/datagen.cpp src/kmeans.cpp src/ivf.cpp src/eval.cpp src/index_io.cpp
  
 vectorforge.exe: src/main.cpp $(LIB_SRC)

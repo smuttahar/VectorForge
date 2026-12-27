@@ -37,6 +37,7 @@ def main():
     parser.add_argument("-k", type=int, default=3)
     parser.add_argument("--nlist", type=int, default=5)
     parser.add_argument("--nprobe", type=int, default=2)
+    parser.add_argument("--min-score", type=float, default=0.25)
     args = parser.parse_args()
 
     model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
@@ -55,7 +56,8 @@ def main():
         output = run("query", INDEX, args.k, args.nprobe, as_text(query, ","))
         for match in re.finditer(r"id=(\d+)\s+distance=(\S+)", output):
             i, distance = int(match[1]), float(match[2])
-            print(f"  {1 - distance:.3f}  {sentences[i]}")
+            if 1 - distance >= args.min_score:
+                print(f"  {1 - distance:.3f}  {sentences[i]}")
 
     if args.text:
         search(args.text)

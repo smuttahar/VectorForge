@@ -17,6 +17,7 @@ void normalize(float* v, std::size_t dim) {
 }
 }  // namespace
 
+
 IVFIndex::IVFIndex(const VectorStore& store, Metric metric, const IVFParams& params)
     : store_(store), metric_(metric) {
 
@@ -104,13 +105,18 @@ std::vector<Neighbor> IVFIndex::search(const float* query, std::size_t k,
     if (nprobe == 0) {
         throw std::invalid_argument("IVFIndex::search: nprobe must be > 0");
     }
-    nprobe = std::min(nprobe, nlist());
+    const std::size_t dim = store_.dimension();
+    const std::size_t num_lists = nlist();
+    nprobe = std::min(nprobe, num_lists);
+
     std::vector<std::pair<float, std::size_t>> order;
-    for (std::size_t c = 0; c < nlist(); ++c) {
-        float dist = distance(metric_, query, centroids_.data() + c * store_.dimension(), store_.dimension());
+    order.reserve(num_lists);
+    for (std::size_t c = 0; c < num_lists; ++c) {
+        const float dist = distance(metric_, query, centroids_.data() + c * dim, dim);
         order.push_back({dist, c});
     }
     std::partial_sort(order.begin(), order.begin() + nprobe, order.end());
+
     TopK top(k);
     for (std::size_t i = 0; i < nprobe; ++i) {
         std::size_t c = order[i].second;
@@ -121,6 +127,7 @@ std::vector<Neighbor> IVFIndex::search(const float* query, std::size_t k,
     }
     return top.sorted();
 }
+
 
 std::vector<Neighbor> IVFIndex::search(const std::vector<float>& query, std::size_t k,
                                        std::size_t nprobe) const {

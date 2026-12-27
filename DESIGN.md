@@ -38,3 +38,7 @@
 - The index refers to the store and does not see vectors added after it is built.
 - IVF was chosen as the first ANN algorithm because it is simpler to implement and explain than HNSW, and it reuses k-means.
 - nlist is configurable because the best value depends on the recall target (see bench/results.md).
+## Performance
+- Distance kernels keep 8 separate partial sums so the compiler can vectorize them.
+- Built with -march=native: faster, but the binary may not run on older CPUs.
+- Contiguous copies of each inverted list were measured and rejected: no clear speed gain for double the vector memory.

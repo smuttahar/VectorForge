@@ -3,3 +3,4 @@ build/
 data/demo_*.txt
 test_tmp_*.txt
 *.idx
+.vscode/
