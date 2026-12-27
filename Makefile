@@ -34,3 +34,6 @@ eval_ivf.exe: bench/eval_ivf.cpp $(LIB_SRC)
 
 test_index_io.exe: tests/test_index_io.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_index_io.cpp $(LIB_SRC) -o $@
+
+bench.exe: bench/bench.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) bench/bench.cpp $(LIB_SRC) -o $@

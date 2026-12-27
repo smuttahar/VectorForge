@@ -103,3 +103,10 @@ nprobe  recall@10  ms/query  speedup
 Packed IVF lists (tried and removed): no clear gain at nlist 316 or 100.
 With nlist 100, nprobe 1 to 32: 4.43 ms packed vs 4.63 ms unpacked at nprobe 32.
 Open question: at nlist 100, nprobe 32 costs about as much as brute force. Cause not yet known.
+
+## Results
+Read(results.csv)
+- At 1,000 vectors IVF offers little benefit (0.99 recall at 1.2x speedup).
+- Index memory is about 1 to 1.7 MB against 52 MB of vectors and IDs (100,000 x 128).
+- At nlist 100, nprobe 32 scans 43% of vectors but takes 93% of brute-force time. Per-vector cost in IVF is higher; cause unknown.
+- Timings are single runs on one machine.

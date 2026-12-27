@@ -17,10 +17,8 @@ void normalize(float* v, std::size_t dim) {
 }
 }  // namespace
 
-
 IVFIndex::IVFIndex(const VectorStore& store, Metric metric, const IVFParams& params)
     : store_(store), metric_(metric) {
-
     const std::size_t n = store_.size();
     const std::size_t dim = store_.dimension();
     if (params.nlist == 0 || params.nlist > n) {
@@ -100,10 +98,9 @@ IVFIndex::IVFIndex(const VectorStore& store, Metric metric, std::vector<float> c
     }
 }
 
-std::vector<Neighbor> IVFIndex::search(const float* query, std::size_t k,
-                                       std::size_t nprobe) const {
+std::vector<std::size_t> IVFIndex::probe_order(const float* query, std::size_t nprobe) const {
     if (nprobe == 0) {
-        throw std::invalid_argument("IVFIndex::search: nprobe must be > 0");
+        throw std::invalid_argument("IVFIndex::probe_order: nprobe must be > 0");
     }
     const std::size_t dim = store_.dimension();
     const std::size_t num_lists = nlist();
@@ -117,17 +114,46 @@ std::vector<Neighbor> IVFIndex::search(const float* query, std::size_t k,
     }
     std::partial_sort(order.begin(), order.begin() + nprobe, order.end());
 
-    TopK top(k);
+    std::vector<std::size_t> lists_to_probe;
+    lists_to_probe.reserve(nprobe);
     for (std::size_t i = 0; i < nprobe; ++i) {
-        std::size_t c = order[i].second;
+        lists_to_probe.push_back(order[i].second);
+    }
+    return lists_to_probe;
+}
+
+std::size_t IVFIndex::candidates(const float* query, std::size_t nprobe) const {
+    const auto probed = probe_order(query, nprobe);
+    std::size_t total = 0;
+    for (std::size_t c : probed) {
+        total += lists_[c].size();
+    }
+    return total;
+}
+
+std::size_t IVFIndex::memory_bytes() const {
+    std::size_t bytes = centroids_.capacity() * sizeof(float);
+    bytes += lists_.capacity() * sizeof(std::vector<std::size_t>);
+    for (const auto& bucket : lists_) {
+        bytes += bucket.capacity() * sizeof(std::size_t);
+    }
+    return bytes;
+}
+
+std::vector<Neighbor> IVFIndex::search(const float* query, std::size_t k,
+                                       std::size_t nprobe) const {
+    const auto probed = probe_order(query, nprobe);
+    const std::size_t dim = store_.dimension();
+
+    TopK top(k);
+    for (std::size_t c : probed) {
         for (std::size_t idx : lists_[c]) {
-            float dist = distance(metric_, query, store_.get(idx), store_.dimension());
+            const float dist = distance(metric_, query, store_.get(idx), dim);
             top.push(store_.id_at(idx), dist);
         }
     }
     return top.sorted();
 }
-
 
 std::vector<Neighbor> IVFIndex::search(const std::vector<float>& query, std::size_t k,
                                        std::size_t nprobe) const {

@@ -38,12 +38,14 @@ public:
              std::vector<std::vector<std::size_t>> lists);
     Metric metric() const { return metric_; }
     const VectorStore& store() const { return store_; }
-
+    std::size_t candidates(const float* query, std::size_t nprobe) const;  // vectors scanned
+    std::size_t memory_bytes() const;   // centroids + lists, not the store
 private:
     const VectorStore& store_;
     Metric metric_;
     std::vector<float> centroids_;                 // nlist * dim
     std::vector<std::vector<std::size_t>> lists_;  // internal indexes per centroid
+    std::vector<std::size_t> probe_order(const float* query, std::size_t nprobe) const;
 };
 
 }  // namespace vf

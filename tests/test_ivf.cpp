@@ -113,6 +113,9 @@ int main() {
     check(throws([&] { IVFIndex x(s, Metric::Euclidean, bad); }), "nlist > n throws");
     VectorStore empty(16);
     check(throws([&] { IVFIndex x(empty, Metric::Euclidean, p); }), "empty store throws");
+    check(ix.candidates(s.get(0), 10) == s.size(), "all lists cover everything");
+    check(ix.candidates(s.get(0), 1) <= ix.candidates(s.get(0), 3), "more probes, more candidates");
+    check(ix.memory_bytes() >= s.size() * sizeof(std::size_t), "memory counts the lists");
 
     if (failures == 0) std::cout << "All IVF tests passed\n";
     return failures;
