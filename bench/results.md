@@ -110,3 +110,34 @@ Read(results.csv)
 - Index memory is about 1 to 1.7 MB against 52 MB of vectors and IDs (100,000 x 128).
 - At nlist 100, nprobe 32 scans 43% of vectors but takes 93% of brute-force time. Per-vector cost in IVF is higher; cause unknown.
 - Timings are single runs on one machine.
+
+## SIFT1M (1,000,000 real 128-d vectors)
+
+- The data comes from corpus-texmex.irisa.fr and isn't included in the repo
+
+(vf-venv) PS C:\Users\Syed Muttahar Rufaie\OneDrive\Documents\VectorForge> .\sift_bench.exe C:/dev/sift
+n=1000000 | brute force 45.02 ms | agreement with ground truth 0.9990
+nlist 1000 built in 42.7 s
+  nprobe  1  recall 0.365  0.218 ms  206.6x
+  nprobe  2  recall 0.526  0.376 ms  119.9x
+  nprobe  4  recall 0.684  0.739 ms  60.9x
+  nprobe  8  recall 0.825  1.507 ms  29.9x
+  nprobe 16  recall 0.925  2.747 ms  16.4x
+  nprobe 32  recall 0.977  5.360 ms  8.4x
+  nprobe 64  recall 0.996  9.855 ms  4.6x
+nlist 2000 built in 120.4 s
+  nprobe  1  recall 0.322  0.199 ms  226.2x
+  nprobe  2  recall 0.475  0.241 ms  187.1x
+  nprobe  4  recall 0.628  0.427 ms  105.5x
+  nprobe  8  recall 0.772  0.826 ms  54.5x
+  nprobe 16  recall 0.885  1.560 ms  28.9x
+  nprobe 32  recall 0.955  2.844 ms  15.8x
+  nprobe 64  recall 0.986  5.370 ms  8.4x
+
+- Summary
+Setting                   Recall@10          ms/query         Speedup
+brute force                1.000              45.0              1.0x
+nlist 1000,nprobe 32       0.977              5.36              8.4x
+nlist 2000,nprobe 32       0.955              2.84              16x
+nlist 2000,nprobe 64       0.986              5.37              8.4x
+

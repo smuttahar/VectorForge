@@ -37,3 +37,6 @@ test_index_io.exe: tests/test_index_io.cpp $(LIB_SRC)
 
 bench.exe: bench/bench.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) bench/bench.cpp $(LIB_SRC) -o $@
+
+sift_bench.exe: bench/sift.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) bench/sift.cpp $(LIB_SRC) -o $@
