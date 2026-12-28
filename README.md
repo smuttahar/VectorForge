@@ -132,6 +132,11 @@ mingw32-make eval_ivf.exe
 .\eval_ivf.exe clustered 100000 128 316
 ```
 
+![Recall against latency](bench/plots/recall_latency.png)
+![Recall against nprobe](bench/plots/recall_nprobe.png)
+
+Build time and memory plots are in [bench/plots](bench/plots).
+
 ## Design
 
 See [DESIGN.md](DESIGN.md).
