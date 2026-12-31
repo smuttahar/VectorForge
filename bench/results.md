@@ -141,3 +141,21 @@ nlist 1000,nprobe 32       0.977              5.36              8.4x
 nlist 2000,nprobe 32       0.955              2.84              16x
 nlist 2000,nprobe 64       0.986              5.37              8.4x
 
+# Multithreading
+
+(vf-venv) PS C:\Users\Syed Muttahar Rufaie\OneDrive\Documents\VectorForge> .\threads_bench.exe
+ 1 threads | build 2.66 s (1.0x) | 5967 queries/s (1.0x)
+ 2 threads | build 1.44 s (1.9x) | 10564 queries/s (1.8x)
+ 4 threads | build 0.89 s (3.0x) | 14045 queries/s (2.4x)
+ 6 threads | build 0.66 s (4.0x) | 14150 queries/s (2.4x)
+ 8 threads | build 0.67 s (3.9x) | 14876 queries/s (2.5x)
+12 threads | build 0.65 s (4.1x) | 14778 queries/s (2.5x)
+(vf-venv) PS C:\Users\Syed Muttahar Rufaie\OneDrive\Documents\VectorForge> Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
+
+Name                                           NumberOfCores NumberOfLogica
+                                                                lProcessors
+----                                           ------------- --------------
+11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz             6             12
+
+- query plateau's cause is unconfirmed right now
+

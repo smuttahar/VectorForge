@@ -1,44 +1,51 @@
-# Design notes (running list, rewrite on 17 Jan)
+# VectorForge: Design Notes
 
 ## Storage
-- Vectors are stored in one flat contiguous float array (cache-friendly scans); external ids map to internal indexes via a hash map.
-- Pointers returned by `get()` are invalidated when `add()` makes the array grow, so searches never modify the store while they run.
-- Bulk insertion validates everything first (sizes, duplicates in the store and inside the batch), then reserves capacity once and appends. A failed load leaves the store unchanged.
+- Vectors are stored in one flat contiguous float array for cache-friendly scans.
+- External IDs map to internal indexes through a hash map.
+- Pointers from `get()` are invalidated when `add()` grows the array.
+- Bulk insertion validates everything first, so a failed load changes nothing.
 
-## Metrics and search
-- Every metric is converted to "smaller is closer": squared Euclidean, 1 - cosine, negated dot product. Search code never branches on the metric.
-- Brute force uses a size-K max-heap: O(N*D + N log K) per query. It is the ground truth for recall and the baseline for speedup.
-- Zero vectors give cosine similarity 0 instead of dividing by zero.
+## Metrics and exact search
+- Every metric is converted to "smaller is closer": squared Euclidean, 1 - cosine, negated dot product.
+- Zero vectors have cosine similarity 0, which avoids division by zero.
+- Brute force uses a size-K max-heap: O(N*D + N log K) per query. It is the baseline for recall and speedup.
 
-## I/O and CLI
-- Text format: one vector per line, `<id> <v1> ... <vD>`; the dimension is inferred from the first line.
-- `save_text` writes floats with max_digits10 so a save/load round trip is exact.
-- Library code throws exceptions; only main() prints errors and chooses the exit code.
+## k-means
+- Lloyd's algorithm with k-means++ initialization.
+- The loop ends on an assignment step, so assignments match the final centroids.
+- Empty clusters keep their previous centroid. Re-seeding them is a possible improvement.
+- Ties go to the lowest centroid index.
 
-## Test data
-- Two generators: Gaussian (no structure) and clustered (random centres plus noise). Clustered data resembles real embeddings and is where IVF should do well; Gaussian data in high dimensions is the hard case, since nearest and farthest neighbours end up at similar distances.
-- Fixed seeds make datasets reproducible. std::normal_distribution is not specified to give identical values across standard libraries, so reproducibility is guaranteed only on the same toolchain.
-- Benchmark queries must be freshly generated, not copies of stored vectors.
-
-## Known limitations (so far)
-- Dot product ranks by inner product, so a vector is not necessarily its own nearest neighbour.
-- Ties in distance have no guaranteed order.
-- The text format is simple but slow for large files; a binary format comes with index persistence.
-
-## k-means (IVF training)
-- Lloyd's algorithm with k-means++ initialization (random-point init available for comparison).
-- Loop order is update then assign, so the final assignments always match the final centroids, even when the iteration cap is reached.
-- Empty clusters keep their previous centroid (simple, never produces NaN); re-seeding is a possible improvement.
-- Sums are accumulated in double precision; ties go to the lowest centroid index, so results are deterministic for a given seed.
-- Cost per iteration is O(N*K*D). IVF will train on a sample of the data with a capped iteration count, then assign all vectors once.
 ## IVF index
-- k-means trains on a random sample; every vector is then assigned to one inverted list.
+- IVF was chosen first because it is simpler than HNSW and reuses k-means.
+- k-means trains on a random sample; every vector is then assigned to one list.
 - For cosine, training vectors, assigned vectors and centroids are normalized.
-- Dot product clusters by Euclidean distance but ranks centroids by dot product, so its recall may be lower (to be measured).
-- The index refers to the store and does not see vectors added after it is built.
-- IVF was chosen as the first ANN algorithm because it is simpler to implement and explain than HNSW, and it reuses k-means.
-- nlist is configurable because the best value depends on the recall target (see bench/results.md).
+- `nlist` is configurable because the best value depends on data size and recall target.
+
+## Index files
+- One binary file holds the metric, IDs, vectors, centroids and lists, so loading needs no retraining.
+- Sizes and list entries are validated on load.
+- Numbers use the machine's byte order, so files may not load on a different architecture.
+
 ## Performance
-- Distance kernels keep 8 separate partial sums so the compiler can vectorize them.
-- Built with -march=native: faster, but the binary may not run on older CPUs.
-- Contiguous copies of each inverted list were measured and rejected: no clear speed gain for double the vector memory.
+- Distance kernels keep 8 partial sums so the compiler can vectorize them.
+- Built with `-march=native`: faster, but the binary may not run on older CPUs.
+- Contiguous copies of the inverted lists were measured and rejected: no clear gain for double the vector memory.
+
+## Multithreading
+- Index building and batch queries run in parallel; a single query uses one thread.
+- Threads write to separate slots and results are combined serially, so output is identical for any thread count.
+- Static chunks and new threads on each call. A thread pool would reduce overhead for small jobs.
+
+## Testing and benchmarking
+- Exact search is cross-checked against a full sort, and against the SIFT1M ground truth (0.999 agreement).
+- IVF with `nprobe = nlist` must match brute force.
+- Synthetic data uses fixed seeds. Queries are not stored in the index.
+
+## Known limitations
+- Vectors added after an index is built are not searched; there is no deletion.
+- All data must fit in memory.
+- At nlist 100, IVF costs more per scanned vector than brute force. Cause unknown.
+- Query throughput stopped improving at about 4 threads on a 6-core CPU. Cause unconfirmed.
+- IVF recall under dot product has not been measured.

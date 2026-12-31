@@ -43,3 +43,6 @@ sift_bench.exe: bench/sift.cpp $(LIB_SRC)
 
 test_parallel.exe: tests/test_parallel.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_parallel.cpp $(LIB_SRC) -o $@
+
+threads_bench.exe: bench/threads.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) bench/threads.cpp $(LIB_SRC) -o $@
