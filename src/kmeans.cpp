@@ -1,5 +1,6 @@
 #include "vectorforge/kmeans.hpp"
 #include "vectorforge/metrics.hpp"
+#include "vectorforge/parallel.hpp"
 #include <algorithm>
 #include <limits>
 #include <numeric>
@@ -40,34 +41,33 @@ void init_random(const float* data, std::size_t n, std::size_t dim, std::size_t 
 
 // Starting centroids chosen by k-means++.
 void init_plus_plus(const float* data, std::size_t n, std::size_t dim, std::size_t k,
-                    std::mt19937& rng, std::vector<float>& centroids) {
+                    std::mt19937& rng, std::vector<float>& centroids, std::size_t threads) {
     std::size_t first = std::uniform_int_distribution<std::size_t>(0, n - 1)(rng);
     std::copy(data + first * dim, data + (first + 1) * dim, centroids.begin());
 
-    // min_d2[i] = squared distance from point i to its nearest chosen centroid so far
     std::vector<double> min_d2(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        min_d2[i] = static_cast<double>(
-            euclidean_distance_squared(data + i * dim, centroids.data(), dim));
-    }
+    parallel_for(n, threads, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i)
+            min_d2[i] = euclidean_distance_squared(data + i * dim, centroids.data(), dim);
+    });
 
     for (std::size_t c = 1; c < k; ++c) {
-        double total = std::accumulate(min_d2.begin(), min_d2.end(), 0.0);
+        const double total = std::accumulate(min_d2.begin(), min_d2.end(), 0.0);
         std::size_t pick;
         if (total > 0.0) {
             pick = std::discrete_distribution<std::size_t>(min_d2.begin(), min_d2.end())(rng);
         } else {
-            pick = std::uniform_int_distribution<std::size_t>(0, n - 1)(rng);  // all points identical
+            pick = std::uniform_int_distribution<std::size_t>(0, n - 1)(rng);
         }
         std::copy(data + pick * dim, data + (pick + 1) * dim, centroids.begin() + c * dim);
 
-        for (std::size_t i = 0; i < n; ++i) {
-            double d = static_cast<double>(
-                euclidean_distance_squared(data + i * dim, centroids.data() + c * dim, dim));
-            if (d < min_d2[i]) {
-                min_d2[i] = d;
+        parallel_for(n, threads, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i) {
+                const double d = euclidean_distance_squared(
+                    data + i * dim, centroids.data() + c * dim, dim);
+                if (d < min_d2[i]) min_d2[i] = d;
             }
-        }
+        });
     }
 }
 
@@ -87,23 +87,24 @@ KMeansResult kmeans(const float* data, std::size_t n, std::size_t dim, std::size
 
     std::mt19937 rng(options.seed);
     if (options.plus_plus) {
-        init_plus_plus(data, n, dim, k, rng, r.centroids);
+                init_plus_plus(data, n, dim, k, rng, r.centroids, options.threads);
     } else {
         init_random(data, n, dim, k, rng, r.centroids);
     }
 
     auto assign = [&]() -> std::size_t {
+        std::vector<std::uint32_t> nearest(n);
+        std::vector<float> dist(n);
+        parallel_for(n, options.threads, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i)
+                nearest[i] = static_cast<std::uint32_t>(nearest_centroid(
+                    data + i * dim, r.centroids.data(), k, dim, &dist[i]));
+        });
         std::size_t changed = 0;
         double inertia = 0.0;
-        for (std::size_t i = 0; i < n; ++i) {
-            float d2 = 0.0f;
-            std::uint32_t c = static_cast<std::uint32_t>(
-                nearest_centroid(data + i * dim, r.centroids.data(), k, dim, &d2));
-            if (c != r.assignments[i]) {
-                r.assignments[i] = c;
-                ++changed;
-            }
-            inertia += static_cast<double>(d2);
+        for (std::size_t i = 0; i < n; ++i) {   // serial
+            if (nearest[i] != r.assignments[i]) { r.assignments[i] = nearest[i]; ++changed; }
+            inertia += dist[i];
         }
         r.inertia = inertia;
         return changed;

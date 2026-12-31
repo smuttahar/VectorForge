@@ -8,6 +8,7 @@ namespace vf {
 struct KMeansOptions {
     std::size_t max_iterations = 25;
     std::uint32_t seed = 1;
+    std::size_t threads = 0;  // 0 means all hardware threads
     bool plus_plus = true;   // true: k-means++ init, false: k random data points
 };
 

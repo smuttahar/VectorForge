@@ -1,5 +1,6 @@
 #include "vectorforge/ivf.hpp"
 #include "vectorforge/kmeans.hpp"
+#include "vectorforge/parallel.hpp"
 #include <algorithm>
 #include <numeric>
 #include <random>
@@ -42,6 +43,7 @@ IVFIndex::IVFIndex(const VectorStore& store, Metric metric, const IVFParams& par
     KMeansOptions o;
     o.max_iterations = params.max_iterations;
     o.seed = params.seed;
+    o.threads = params.threads;
     centroids_ = kmeans(train.data(), count, dim, params.nlist, o).centroids;
     if (metric_ == Metric::Cosine) {
         for (std::size_t i = 0; i < params.nlist; ++i) {
@@ -50,16 +52,16 @@ IVFIndex::IVFIndex(const VectorStore& store, Metric metric, const IVFParams& par
     }
 
     lists_.resize(params.nlist);
-    std::vector<float> temp(dim);
-    for (std::size_t i = 0; i < n; ++i) {
-        const float* vec = store_.get(i);
-        std::copy(vec, vec + dim, temp.begin());
-        if (metric_ == Metric::Cosine) {
-            normalize(temp.data(), dim);
+    std::vector<std::size_t> list_of(n);
+    parallel_for(n, params.threads, [&](std::size_t begin, std::size_t end) {
+        std::vector<float> temp(dim);   // one buffer per thread
+        for (std::size_t i = begin; i < end; ++i) {
+            std::copy(store_.get(i), store_.get(i) + dim, temp.begin());
+            if (metric_ == Metric::Cosine) normalize(temp.data(), dim);
+            list_of[i] = nearest_centroid(temp.data(), centroids_.data(), params.nlist, dim);
         }
-        std::size_t c = nearest_centroid(temp.data(), centroids_.data(), params.nlist, dim);
-        lists_[c].push_back(i);
-    }
+    });
+    for (std::size_t i = 0; i < n; ++i) lists_[list_of[i]].push_back(i);
 }
 
 IVFIndex::IVFIndex(const VectorStore& store, Metric metric, std::vector<float> centroids,
@@ -161,6 +163,21 @@ std::vector<Neighbor> IVFIndex::search(const std::vector<float>& query, std::siz
         throw std::invalid_argument("IVFIndex::search: query size does not match store dimension");
     }
     return search(query.data(), k, nprobe);
+}
+
+std::vector<std::vector<Neighbor>> IVFIndex::search_batch(
+    const std::vector<float>& queries, std::size_t k,
+    std::size_t nprobe, std::size_t threads) const {
+    const std::size_t dim = store_.dimension();
+    if (nprobe == 0 || queries.size() % dim != 0)
+        throw std::invalid_argument("search_batch: bad nprobe or query size");
+
+    std::vector<std::vector<Neighbor>> out(queries.size() / dim);
+    parallel_for(out.size(), threads, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t q = begin; q < end; ++q)
+            out[q] = search(queries.data() + q * dim, k, nprobe);
+    });
+    return out;
 }
 
 }  // namespace vf

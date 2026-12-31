@@ -13,6 +13,7 @@ struct IVFParams {
     std::size_t train_size = 20000;
     std::size_t max_iterations = 20;
     std::uint32_t seed = 1;
+    std::size_t threads = 0;  // 0 means all hardware threads
 };
 
 // The index refers to `store`: the store must outlive it, and vectors added
@@ -40,6 +41,10 @@ public:
     const VectorStore& store() const { return store_; }
     std::size_t candidates(const float* query, std::size_t nprobe) const;  // vectors scanned
     std::size_t memory_bytes() const;   // centroids + lists, not the store
+
+        // queries holds vectors back to back
+    std::vector<std::vector<Neighbor>> search_batch(const std::vector<float>& queries,
+        std::size_t k, std::size_t nprobe, std::size_t threads = 0) const;
 private:
     const VectorStore& store_;
     Metric metric_;

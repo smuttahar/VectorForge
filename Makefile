@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude -march=native
+CXXFLAGS = -std=c++17 -O3 -Wall -Wextra -Iinclude -march=native -pthread
 LIB_SRC = src/metrics.cpp src/vector_store.cpp src/topk.cpp src/brute_force.cpp src/text_io.cpp src/datagen.cpp src/kmeans.cpp src/ivf.cpp src/eval.cpp src/index_io.cpp
  
 vectorforge.exe: src/main.cpp $(LIB_SRC)
@@ -40,3 +40,6 @@ bench.exe: bench/bench.cpp $(LIB_SRC)
 
 sift_bench.exe: bench/sift.cpp $(LIB_SRC)
 	$(CXX) $(CXXFLAGS) bench/sift.cpp $(LIB_SRC) -o $@
+
+test_parallel.exe: tests/test_parallel.cpp $(LIB_SRC)
+	$(CXX) $(CXXFLAGS) tests/test_parallel.cpp $(LIB_SRC) -o $@
